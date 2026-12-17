@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ERP Lite - Sidebar</title>
+<style>
+  :root {
+    --bg-page: #f9fafb; --bg-surface: #ffffff; --border: #e5e7eb;
+    --text-main: #111827; --text-muted: #374151; --text-subtle: #6b7280; --text-faint: #9ca3af;
+    --accent: #3b5bdb; --accent-soft: #eef2ff;
+    --sidebar-w: 204px; --sidebar-w-collapsed: 54px; --header-h: 44px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg-page); color: var(--text-main); display: flex; min-height: 100vh;
+  }
+
+  /* ---------- Sidebar shell ---------- */
+  #appSidebar {
+    width: var(--sidebar-w); background: var(--bg-surface); border-right: 1px solid var(--border);
+    height: 100vh; position: sticky; top: 0; flex-shrink: 0; z-index: 30;
+    display: flex; flex-direction: column; justify-content: space-between; user-select: none;
+    transition: width 0.2s ease;
+  }
+  #appSidebar.collapsed { width: var(--sidebar-w-collapsed); }
+  #appSidebar.collapsed .hide-on-collapse { display: none !important; }
+
+  .sb-brand {
+    height: var(--header-h); padding: 0 10px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
+  }
+  .sb-brand-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sb-logo {
+    width: 28px; height: 28px; border-radius: 6px; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .sb-logo svg { width: 13px; height: 13px; }
+  .sb-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-subtitle { font-size: 9.5px; color: var(--text-faint); white-space: nowrap; }
+  .sb-collapse-btn {
+    width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--bg-surface); color: var(--text-muted); cursor: pointer; padding: 0;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .sb-collapse-btn:hover { background: var(--bg-page); color: var(--accent); }
+  .sb-collapse-btn svg { width: 11px; height: 11px; }
+
+  #sidebarModulesNav {
+    flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  }
+
+  .mod-header-btn {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 10px; border: none; border-radius: 6px; background: transparent; cursor: pointer;
+    font: inherit; font-size: 12px; font-weight: 500; color: var(--text-muted); text-align: left;
+  }
+  .mod-header-btn:hover { background: var(--bg-page); color: var(--text-main); }
+  .mod-header-btn.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .mod-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .mod-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod-icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--text-faint); }
+  .mod-header-btn.is-active .mod-icon { color: var(--accent); }
+  .chevron { width: 9px; height: 9px; color: var(--text-faint); transition: transform 0.15s; flex-shrink: 0; }
+  .chevron.is-open { transform: rotate(90deg); color: var(--accent); }
+
+  .sub-list {
+    margin: 2px 0 0 10px; padding: 0 0 0 8px; border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .sub-list.hidden { display: none; }
+  .sub-item-btn {
+    width: 100%; display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+    border: none; border-radius: 4px; background: transparent; cursor: pointer;
+    font: inherit; font-size: 11.5px; color: var(--text-muted); text-align: left;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sub-item-btn:hover { background: var(--bg-page); color: var(--text-main); }
+  .sub-item-btn.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .dot { width: 4px; height: 4px; border-radius: 9999px; background: var(--border); flex-shrink: 0; }
+  .sub-item-btn.is-active .dot { background: var(--accent); }
+
+  /* Collapsed tooltip */
+  #sidebarTooltip {
+    position: fixed; z-index: 60; background: var(--text-main); color: var(--bg-surface);
+    font-size: 0.72rem; font-weight: 600; padding: 0.3rem 0.55rem; border-radius: 6px;
+    pointer-events: none; white-space: nowrap; opacity: 0; transform: translateY(-50%);
+    transition: opacity 0.12s ease;
+  }
+  #sidebarTooltip.visible { opacity: 1; }
+
+  /* Mobile: drawer with a menu button */
+  #menuBtn {
+    display: none; position: fixed; top: 8px; left: 8px; z-index: 40; width: 30px; height: 30px;
+    border-radius: 6px; border: 1px solid var(--border); background: var(--bg-surface); cursor: pointer;
+    align-items: center; justify-content: center; color: var(--text-muted);
+  }
+  #menuBtn svg { width: 14px; height: 14px; }
+  #mobileBackdrop { display: none; position: fixed; inset: 0; background: rgba(17,24,39,0.35); z-index: 25; }
+  #mobileBackdrop.visible { display: block; }
+
+  @media (max-width: 640px) {
+    #menuBtn { display: flex; }
+    #appSidebar {
+      position: fixed; top: 0; left: 0; transform: translateX(-100%);
+      transition: transform 0.2s ease; box-shadow: 4px 0 20px rgba(0,0,0,0.08);
+    }
+    #appSidebar.mobile-open { transform: translateX(0); }
+    #appSidebar.collapsed { width: var(--sidebar-w); }
+    #appSidebar.collapsed .hide-on-collapse { display: initial !important; }
+  }
+
+  /* Placeholder so the page is not empty. It shows only the current selection. */
+  .placeholder { padding: 24px; font-size: 13px; color: var(--text-subtle); }
+  .placeholder strong { color: var(--text-main); }
+</style>
+</head>
+<body>
+
+  <button type="button" id="menuBtn" aria-label="Open menu" onclick="openMobile()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <div id="mobileBackdrop" onclick="closeMobile()"></div>
+  <div id="sidebarTooltip" role="tooltip"></div>
+
+  <aside id="appSidebar" aria-label="Main navigation">
+    <div class="sb-brand">
+      <div class="sb-brand-left">
+        <div class="sb-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </div>
+        <div class="hide-on-collapse">
+          <div class="sb-title">ERP Lite</div>
+          <div class="sb-subtitle">Commercial ERP</div>
+        </div>
+      </div>
+      <button type="button" class="sb-collapse-btn" id="btnCollapse" onclick="toggleSidebar()" aria-label="Collapse or expand sidebar" aria-pressed="false">
+        <svg id="collapseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+      </button>
+    </div>
+
+    <nav id="sidebarModulesNav" aria-label="ERP modules"></nav>
+  </aside>
+
+  <main class="placeholder" id="content">
+    Selected: <strong id="selName">Dashboard / Executive Overview</strong>
+  </main>
+
+<script>
+  // Sidebar menu. English only. ZATCA removed. No roles yet.
+  const ICONS = {
+    dashboard: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M12 6v6l4 2"/>',
+    sales: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+    purchases: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
+    inventory: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>',
+    accounting: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    masters: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    reports: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"/>'
+  };
+
+  const ERP_MODULES = [
+    { id: 'dashboard', icon: 'dashboard', label: 'Dashboard', subs: [
+      { id: 'executive-overview', label: 'Executive Overview' } ] },
+    { id: 'sales', icon: 'sales', label: 'Sales', subs: [
+      { id: 'quotations', label: 'Quotations' },
+      { id: 'sales-orders', label: 'Sales Orders' },
+      { id: 'delivery-notes', label: 'Delivery Notes' },
+      { id: 'tax-invoices', label: 'Tax Invoices' },
+      { id: 'credit-notes', label: 'Credit Notes' } ] },
+    { id: 'purchases', icon: 'purchases', label: 'Purchases', subs: [
+      { id: 'purchase-orders', label: 'Purchase Orders' },
+      { id: 'goods-received-notes', label: 'Goods Received' },
+      { id: 'purchase-invoices', label: 'Purchase Invoices' },
+      { id: 'debit-notes', label: 'Debit Notes' } ] },
+    { id: 'inventory', icon: 'inventory', label: 'Inventory', subs: [
+      { id: 'stock-items', label: 'Stock Items' },
+      { id: 'warehouses', label: 'Warehouses' },
+      { id: 'batches-expiry', label: 'Batches & Expiry' },
+      { id: 'stock-adjustments', label: 'Adjustments' } ] },
+    { id: 'accounting', icon: 'accounting', label: 'Accounting', subs: [
+      { id: 'chart-of-accounts', label: 'Chart of Accounts' },
+      { id: 'receipt-vouchers', label: 'Receipt Vouchers' },
+      { id: 'payment-vouchers', label: 'Payment Vouchers' },
+      { id: 'journal-entries', label: 'Journal Entries' },
+      { id: 'cash-bank', label: 'Cash & Bank' } ] },
+    { id: 'masters', icon: 'masters', label: 'Masters', subs: [
+      { id: 'customers', label: 'Customers' },
+      { id: 'suppliers', label: 'Suppliers' },
+      { id: 'price-lists', label: 'Price Lists' },
+      { id: 'salesmen', label: 'Salesmen' } ] },
+    { id: 'reports', icon: 'reports', label: 'Reports', subs: [
+      { id: 'profitability', label: 'Profitability' },
+      { id: 'ar-ap-aging', label: 'AR/AP Aging' },
+      { id: 'vat-return', label: 'VAT Return' },
+      { id: 'salesman-analytics', label: 'Salesman Analytics' } ] },
+    { id: 'settings', icon: 'settings', label: 'Settings', subs: [
+      { id: 'company-profile', label: 'Company Profile' },
+      { id: 'org-chart', label: 'Organization Chart' },
+      { id: 'backup-export', label: 'Backup & Export' } ] }
+  ];
+
+  let activeModId = 'dashboard';
+  let activeSubId = 'executive-overview';
+  let openModId = 'dashboard';
+  let collapsed = false;
+  const KEY = 'erplite.sidebar.v1';
+
+  function icon(name, cls) {
+    return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+  }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ mod: activeModId, sub: activeSubId, open: openModId, collapsed })); } catch (e) {}
+  }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!s) return;
+      const mod = ERP_MODULES.find(m => m.id === s.mod);
+      if (mod && mod.subs.some(x => x.id === s.sub)) { activeModId = s.mod; activeSubId = s.sub; }
+      if (s.open && ERP_MODULES.some(m => m.id === s.open)) openModId = s.open;
+      collapsed = !!s.collapsed;
+    } catch (e) {}
+  }
+
+  function render() {
+    const nav = document.getElementById('sidebarModulesNav');
+    nav.innerHTML = ERP_MODULES.map(mod => {
+      const isActive = mod.id === activeModId;
+      const isOpen = openModId === mod.id;
+      const subs = mod.subs.map(sub => {
+        const on = isActive && sub.id === activeSubId;
+        return '<button type="button" class="sub-item-btn' + (on ? ' is-active' : '') + '"' +
+          (on ? ' aria-current="page"' : '') +
+          ' onclick="pickSub(\'' + mod.id + '\',\'' + sub.id + '\')" title="' + esc(sub.label) + '">' +
+          '<span class="dot" aria-hidden="true"></span><span>' + esc(sub.label) + '</span></button>';
+      }).join('');
+      const multi = mod.subs.length > 1;
+      return '<div>' +
+        '<button type="button" class="mod-header-btn' + (isActive ? ' is-active' : '') + '"' +
+        ' onclick="clickMod(\'' + mod.id + '\')" onmouseenter="showTip(this,\'' + esc(mod.label) + '\')" onmouseleave="hideTip()"' +
+        (multi ? ' aria-expanded="' + isOpen + '"' : '') + ' title="' + esc(mod.label) + '">' +
+        '<span class="mod-label">' + icon(mod.icon, 'mod-icon') + '<span class="hide-on-collapse">' + esc(mod.label) + '</span></span>' +
+        (multi ? '<span class="hide-on-collapse">' + icon('chev', 'chevron' + (isOpen ? ' is-open' : '')) + '</span>' : '') +
+        '</button>' +
+        (multi ? '<div class="sub-list hide-on-collapse' + (isOpen ? '' : ' hidden') + '">' + subs + '</div>' : '') +
+        '</div>';
+    }).join('');
+    const mod = ERP_MODULES.find(m => m.id === activeModId);
+    const sub = mod.subs.find(s => s.id === activeSubId) || mod.subs[0];
+    document.getElementById('selName').textContent = mod.label + ' / ' + sub.label;
+    document.getElementById('appSidebar').classList.toggle('collapsed', collapsed);
+    document.getElementById('btnCollapse').setAttribute('aria-pressed', String(collapsed));
+  }
+
+  function clickMod(id) {
+    const mod = ERP_MODULES.find(m => m.id === id);
+    if (collapsed) {
+      activeModId = id; activeSubId = mod.subs[0].id; openModId = id;
+    } else {
+      openModId = (openModId === id && mod.subs.length > 1) ? null : id;
+      if (activeModId !== id) { activeModId = id; activeSubId = mod.subs[0].id; }
+    }
+    render(); save(); closeMobile();
+  }
+
+  function pickSub(modId, subId) {
+    activeModId = modId; activeSubId = subId; openModId = modId;
+    render(); save(); closeMobile();
+  }
+
+  function toggleSidebar() {
+    collapsed = !collapsed; hideTip(); render(); save();
+  }
+
+  function openMobile() {
+    document.getElementById('appSidebar').classList.add('mobile-open');
+    document.getElementById('mobileBackdrop').classList.add('visible');
+  }
+  function closeMobile() {
+    document.getElementById('appSidebar').classList.remove('mobile-open');
+    document.getElementById('mobileBackdrop').classList.remove('visible');
+  }
+
+  function showTip(el, text) {
+    if (!collapsed) return;
+    const tip = document.getElementById('sidebarTooltip');
+    const r = el.getBoundingClientRect();
+    tip.textContent = text;
+    tip.style.left = (r.right + 10) + 'px';
+    tip.style.top = (r.top + r.height / 2) + 'px';
+    tip.classList.add('visible');
+  }
+  function hideTip() { document.getElementById('sidebarTooltip').classList.remove('visible'); }
+
+  load();
+  render();
+</script>
+</body>
+</html>
