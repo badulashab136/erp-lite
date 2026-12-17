@@ -7,6 +7,7 @@ import { navigation, DEFAULT_SELECTION } from '../config/navigation';
 // - on phones it opens as a drawer from the ☰ button
 // - remembers the selection and collapsed state in localStorage
 // It only reports the selection through onSelect. It does not route to other pages.
+// Groups are shown only if the user's role (prop `role`) is in the group's roles list.
 
 const STORAGE_KEY = 'erplite.sidebar.v1';
 
@@ -20,7 +21,7 @@ function loadState() {
   }
 }
 
-export default function Sidebar({ onSelect }) {
+export default function Sidebar({ role = 'admin', onSelect }) {
   const saved = loadState();
   const [selected, setSelected] = useState(
     saved?.group && saved?.item ? { group: saved.group, item: saved.item } : DEFAULT_SELECTION
@@ -116,7 +117,7 @@ export default function Sidebar({ onSelect }) {
           </div>
 
           <nav className="flex flex-col gap-0.5 p-1.5">
-            {navigation.map((group) => {
+            {navigation.filter((group) => group.roles.includes(role)).map((group) => {
               const isActive = selected.group === group.id;
               const isOpen = openGroup === group.id;
               const multi = group.items.length > 1;
