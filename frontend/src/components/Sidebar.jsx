@@ -1,106 +1,87 @@
 import { useEffect, useState } from 'react';
-import { navigation, DEFAULT_SELECTION } from '../config/navigation';
+import { navigation } from '../config/navigation';
 
-// Sidebar for ERP Lite. Same behaviour as sidebar.html:
-// - one group open at a time, sub-items under each group
-// - collapses to an icon rail with a tooltip on hover
-// - on phones it opens as a drawer from the ☰ button
-// - remembers the selection and collapsed state in localStorage
-// It only reports the selection through onSelect. It does not route to other pages.
-// Groups are shown only if the user's role (prop `role`) is in the group's roles list.
+// ERP Lite sidebar.
+// - On desktop (md and up): a fixed left sidebar that can collapse to a narrow rail.
+// - On phones: a drawer, opened from the bottom bar's "More" button.
+// App owns the selection, the role and the drawer state. This component only reports changes.
 
-const STORAGE_KEY = 'erplite.sidebar.v1';
+const COLLAPSE_KEY = 'erplite.sidebar.collapsed';
 
-function loadState() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (!s) return null;
-    return s;
-  } catch {
-    return null;
-  }
-}
-
-export default function Sidebar({ role = 'admin', onSelect }) {
-  const saved = loadState();
-  const [selected, setSelected] = useState(
-    saved?.group && saved?.item ? { group: saved.group, item: saved.item } : DEFAULT_SELECTION
-  );
-  const [openGroup, setOpenGroup] = useState(saved?.open ?? DEFAULT_SELECTION.group);
-  const [collapsed, setCollapsed] = useState(!!saved?.collapsed);
-  const [mobileOpen, setMobileOpen] = useState(false);
+export default function Sidebar({ role = 'admin', selected, onSelect, mobileOpen = false, onMobileClose }) {
+  const [openGroup, setOpenGroup] = useState(selected.group);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [tip, setTip] = useState(null);
+
+  // Keep the open group in line with the selection (for example when the bottom bar is used)
+  useEffect(() => {
+    setOpenGroup(selected.group);
+  }, [selected.group]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ group: selected.group, item: selected.item, open: openGroup, collapsed })
-      );
+      localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
     } catch {
       /* storage can be blocked; the sidebar still works */
     }
-  }, [selected, openGroup, collapsed]);
+  }, [collapsed]);
 
-  useEffect(() => {
-    onSelect?.(selected);
-  }, [selected, onSelect]);
+  const groups = navigation.filter((g) => g.roles.includes(role));
 
   function clickGroup(group) {
     if (collapsed) {
-      setSelected({ group: group.id, item: group.items[0].id });
+      onSelect({ group: group.id, item: group.items[0].id });
       setOpenGroup(group.id);
-    } else {
-      setOpenGroup((cur) => (cur === group.id && group.items.length > 1 ? null : group.id));
-      if (selected.group !== group.id) {
-        setSelected({ group: group.id, item: group.items[0].id });
-      }
+      onMobileClose?.();
+      return;
     }
-    setMobileOpen(false);
+    setOpenGroup((cur) => (cur === group.id && group.items.length > 1 ? null : group.id));
+    if (selected.group !== group.id) {
+      onSelect({ group: group.id, item: group.items[0].id });
+    }
+    if (group.items.length === 1) onMobileClose?.();
   }
 
-  function pickItem(group, item) {
-    setSelected({ group, item });
-    setOpenGroup(group);
-    setMobileOpen(false);
+  function pickItem(groupId, itemId) {
+    onSelect({ group: groupId, item: itemId });
+    setOpenGroup(groupId);
+    onMobileClose?.();
   }
+
+  // On phones the drawer always shows labels. Collapsing applies only to desktop.
+  const hideOnRail = collapsed ? 'md:hidden' : '';
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setMobileOpen(true)}
-        className="fixed left-2 top-2 z-40 flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 md:hidden"
-        aria-label="Open menu"
-      >
-        ☰
-      </button>
-
       {mobileOpen && (
-        <div className="fixed inset-0 z-30 bg-black/35 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+        <div className="fixed inset-0 z-30 bg-black/35 md:hidden" onClick={onMobileClose} aria-hidden="true" />
       )}
 
       <aside
         aria-label="Main navigation"
         className={[
           'fixed inset-y-0 left-0 z-40 flex h-screen flex-col justify-between border-r border-slate-200 bg-white transition-all duration-200',
-          collapsed ? 'w-14' : 'w-52',
+          collapsed ? 'w-52 md:w-14' : 'w-52',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
           'md:sticky md:top-0 md:translate-x-0',
         ].join(' ')}
       >
         <div>
-          <div className="flex h-11 items-center justify-between border-b border-slate-200 px-2.5">
+          <div className="flex h-12 items-center justify-between border-b border-slate-200 px-2.5">
             <div className="flex min-w-0 items-center gap-2">
               <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-indigo-600 text-xs text-white">
                 ◆
               </div>
-              {!collapsed && (
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-bold text-slate-900">ERP Lite</div>
-                  <div className="truncate text-[9.5px] text-slate-400">Commercial ERP</div>
-                </div>
-              )}
+              <div className={['min-w-0', hideOnRail].join(' ')}>
+                <div className="truncate text-[13px] font-bold text-slate-900">ERP Lite</div>
+                <div className="truncate text-[10px] text-slate-400">Commercial ERP</div>
+              </div>
             </div>
             <button
               type="button"
@@ -110,14 +91,14 @@ export default function Sidebar({ role = 'admin', onSelect }) {
               }}
               aria-label="Collapse or expand sidebar"
               aria-pressed={collapsed}
-              className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded border border-slate-200 text-xs text-slate-600 hover:text-indigo-600"
+              className="hidden h-6 w-6 flex-shrink-0 items-center justify-center rounded border border-slate-200 text-xs text-slate-600 hover:text-indigo-600 md:flex"
             >
               {collapsed ? '»' : '«'}
             </button>
           </div>
 
           <nav className="flex flex-col gap-0.5 p-1.5">
-            {navigation.filter((group) => group.roles.includes(role)).map((group) => {
+            {groups.map((group) => {
               const isActive = selected.group === group.id;
               const isOpen = openGroup === group.id;
               const multi = group.items.length > 1;
@@ -126,25 +107,32 @@ export default function Sidebar({ role = 'admin', onSelect }) {
                   <button
                     type="button"
                     onClick={() => clickGroup(group)}
-                    onMouseEnter={(e) => collapsed && setTip({ text: group.label, rect: e.currentTarget.getBoundingClientRect() })}
+                    onMouseEnter={(e) =>
+                      collapsed && setTip({ text: group.label, rect: e.currentTarget.getBoundingClientRect() })
+                    }
                     onMouseLeave={() => setTip(null)}
                     aria-expanded={multi ? isOpen : undefined}
                     title={group.label}
                     className={[
-                      'flex w-full items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs font-medium',
+                      'flex w-full items-center justify-between gap-1.5 rounded-md px-2.5 py-2 text-left text-xs font-medium',
                       isActive ? 'bg-indigo-50 font-semibold text-indigo-600' : 'text-slate-700 hover:bg-slate-100',
                     ].join(' ')}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate">{collapsed ? group.label.charAt(0) : group.label}</span>
+                      <span className={collapsed ? 'md:hidden' : 'truncate'}>{group.label}</span>
+                      {collapsed && <span className="hidden truncate md:inline">{group.label.charAt(0)}</span>}
                     </span>
-                    {multi && !collapsed && (
-                      <span className={isOpen ? 'text-indigo-600' : 'text-slate-400'}>{isOpen ? '▾' : '▸'}</span>
+                    {multi && (
+                      <span className={[isOpen ? 'text-indigo-600' : 'text-slate-400', hideOnRail].join(' ')}>
+                        {isOpen ? '▾' : '▸'}
+                      </span>
                     )}
                   </button>
 
-                  {multi && !collapsed && isOpen && (
-                    <div className="ml-2.5 mt-0.5 flex flex-col gap-0.5 border-l border-slate-200 pl-2">
+                  {multi && isOpen && (
+                    <div
+                      className={['ml-2.5 mt-0.5 flex flex-col gap-0.5 border-l border-slate-200 pl-2', hideOnRail].join(' ')}
+                    >
                       {group.items.map((item) => {
                         const on = isActive && selected.item === item.id;
                         return (
@@ -155,11 +143,13 @@ export default function Sidebar({ role = 'admin', onSelect }) {
                             aria-current={on ? 'page' : undefined}
                             title={item.label}
                             className={[
-                              'flex w-full items-center gap-1.5 truncate rounded px-2 py-1 text-left text-[11.5px]',
+                              'flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left text-[12px]',
                               on ? 'bg-indigo-50 font-semibold text-indigo-600' : 'text-slate-600 hover:bg-slate-100',
                             ].join(' ')}
                           >
-                            <span className={['h-1 w-1 flex-shrink-0 rounded-full', on ? 'bg-indigo-600' : 'bg-slate-300'].join(' ')} />
+                            <span
+                              className={['h-1 w-1 flex-shrink-0 rounded-full', on ? 'bg-indigo-600' : 'bg-slate-300'].join(' ')}
+                            />
                             <span className="truncate">{item.label}</span>
                           </button>
                         );
@@ -176,7 +166,7 @@ export default function Sidebar({ role = 'admin', onSelect }) {
       {tip && (
         <div
           role="tooltip"
-          className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-semibold text-white"
+          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-semibold text-white md:block"
           style={{ left: tip.rect.right + 10, top: tip.rect.top + tip.rect.height / 2 }}
         >
           {tip.text}

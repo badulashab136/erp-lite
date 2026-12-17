@@ -1,37 +1,71 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sidebar from './components/Sidebar.jsx';
+import BottomNav from './components/BottomNav.jsx';
+import { DEFAULT_SELECTION } from './config/navigation';
 
-// Shell for step 1: the sidebar and a placeholder for the selected page.
-// No other modules are linked yet.
 const ROLES = ['admin', 'sales', 'warehouse', 'accountant'];
+const SELECTION_KEY = 'erplite.selection.v1';
 
+function loadSelection() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SELECTION_KEY) || 'null');
+    if (s?.group && s?.item) return s;
+  } catch {
+    /* fall through to the default */
+  }
+  return DEFAULT_SELECTION;
+}
+
+// Shell: desktop sidebar on wide screens, bottom bar + "More" drawer on phones.
+// The page itself is a placeholder that shows the selection. No other modules are linked yet.
 export default function App() {
-  const [selected, setSelected] = useState(null);
-  // Temporary role picker for testing. Replace with the signed-in user's role after login.
-  const [role, setRole] = useState('admin');
+  const [selected, setSelected] = useState(loadSelection);
+  const [role, setRole] = useState('admin'); // temporary picker until login exists
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SELECTION_KEY, JSON.stringify(selected));
+    } catch {
+      /* storage can be blocked */
+    }
+  }, [selected]);
 
   return (
     <div className="flex min-h-screen">
-      <div className="fixed bottom-3 right-3 z-50 rounded-md border border-slate-200 bg-white p-2 text-xs shadow">
+      <Sidebar
+        role={role}
+        selected={selected}
+        onSelect={setSelected}
+        mobileOpen={mobileOpen}
+        onMobileClose={() => setMobileOpen(false)}
+      />
+
+      <div className="fixed right-2 top-2 z-50 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs shadow">
         Role:{' '}
-        <select value={role} onChange={(e) => setRole(e.target.value)} className="ml-1 rounded border border-slate-300 px-1 py-0.5">
+        <select
+          value={role}
+          onChange={(e) => setRole(e.target.value)}
+          className="ml-1 rounded border border-slate-300 px-1 py-0.5"
+        >
           {ROLES.map((r) => (
-            <option key={r} value={r}>{r}</option>
+            <option key={r} value={r}>
+              {r}
+            </option>
           ))}
         </select>
       </div>
-      <Sidebar key={role} role={role} onSelect={setSelected} />
-      <main className="flex-1 p-6">
-        <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600">
-          {selected ? (
-            <>
-              Selected: <span className="font-semibold text-slate-900">{selected.group} / {selected.item}</span>
-            </>
-          ) : (
-            'Select a menu item.'
-          )}
+
+      <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6">
+        <div className="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-600">
+          Selected:{' '}
+          <span className="font-semibold text-slate-900">
+            {selected.group} / {selected.item}
+          </span>
         </div>
       </main>
+
+      <BottomNav role={role} selected={selected} onSelect={setSelected} onMore={() => setMobileOpen(true)} />
     </div>
   );
 }
